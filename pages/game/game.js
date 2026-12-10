@@ -197,8 +197,16 @@ Page({
     },
 
     applyRoom(room) {
-        const state = room.state;
         const previous = this.room && this.room.state;
+        let state = room.state;
+        if (state.status === 'playing' && !Number.isFinite(state.turnDeadline)) {
+            const latest = lastMove(state);
+            const turnStart = (latest && latest.time) || Date.parse(room.updated_at) || Date.now();
+            const deadline = previous && turnKey(previous) === turnKey(state)
+                ? previous.turnDeadline : turnStart + match.TURN_SECONDS * 1000;
+            state = Object.assign({}, state, { turnDeadline: deadline });
+            room = Object.assign({}, room, { state });
+        }
         const seat = room.owner_id === this.myUid ? 1 : 2;
         const opponentSeat = match.otherSeat(seat);
         const me = profileOf(room, seat);
@@ -216,8 +224,11 @@ Page({
         const wins = state.wins || {};
         this.room = room;
 
+        if (this.moveKey !== turnKey(state)) {
+            this.hintIndex = -1;
+            if (latest && latest.seat === seat) this.selected = [];
+        }
         this.selected = this.selected.filter(function (code) { return playing && hand.indexOf(code) >= 0; });
-        if (this.moveKey !== turnKey(state)) this.hintIndex = -1;
         this.suggestions = myTurn ? cards.findPlays(hand, top) : [];
         const tableOwner = state.top && state.top.seat;
         const playOwner = tableOwner === seat ? '你' : opponent.nickname;
@@ -245,7 +256,7 @@ Page({
             opponentWins: wins[opponentSeat] || 0,
             topViews: top.map(cards.cardView),
             comboLabel: combo && combo.label || '',
-            topOwner: tableOwner ? playOwner + ' 出牌' : '',
+            topOwner: tableOwner ? playOwner + (latest && latest.automatic ? ' 超时出牌' : ' 出牌') : '',
             dramatic: !!combo && (combo.type === 'bomb' || combo.type === 'rocket'),
             tableNote: top.length ? '' : latest && latest.type === 'pass' && playing
                 ? passOwner + (latest.automatic ? ' 超时不出' : ' 不出') + '，' + (myTurn ? '你来领出' : '对手领出')
@@ -267,7 +278,7 @@ Page({
                 return {
                     id: item.time + '_' + index,
                     name: item.seat === seat ? '我' : opponent.nickname,
-                    text: item.type === 'pass' ? (item.automatic ? '超时不出' : '不出') : item.cardText,
+                    text: match.moveText(item),
                 };
             }),
         });
@@ -299,51 +310,41 @@ Page({
         const key = state ? turnKey(state) : '';
         if (this.moveKey !== key) {
             this.moveKey = key;
-            this.deadline = Date.now() + match.TURN_SECONDS * 1000;
             this.retryAt = 0;
             clearInterval(this.countdownTimer);
             clearTimeout(this.botTimer);
             this.countdownTimer = null;
             this.botTimer = null;
         }
-        if (!key) {
-            if (this.data.countdown) this.setData({ countdown: 0, timerWidth: 0 });
-            return;
-        }
+        if (!key || !this.visible) return;
         const myTurn = state.turn === this.data.seat;
-        if (myTurn) {
-            if (!this.visible) return;
-            if (this.announcedTurn !== key && !this.data.connectionLost && Date.now() < this.deadline) {
-                this.announcedTurn = key;
-                sound.play('turn');
-            }
-            if (this.countdownTimer) return;
-            this.countdownTimer = setInterval(() => this.tick(), 200);
-            this.tick();
-        } else {
-            if (this.data.countdown) this.setData({ countdown: 0, timerWidth: 0 });
-            if (this.visible && this.data.practice && !this.botTimer) {
-                this.botTimer = setTimeout(() => {
-                    this.botTimer = null;
-                    if (!this.visible || this.moveKey !== key) return;
-                    const current = this.room.state;
-                    this.takeLocalTurn(current.turn, match.practicePlay(current, current.turn), this.data.opponentNickname);
-                }, 900 + Math.random() * 450);
-            }
+        if (myTurn && this.announcedTurn !== key && !this.data.connectionLost && Date.now() < state.turnDeadline) {
+            this.announcedTurn = key;
+            sound.play('turn');
         }
+        if (!myTurn && this.data.practice && !this.botTimer) {
+            this.botTimer = setTimeout(() => {
+                this.botTimer = null;
+                if (!this.visible || this.moveKey !== key) return;
+                const current = this.room.state;
+                this.takeLocalTurn(current.turn, match.practicePlay(current, current.turn));
+            }, 900 + Math.random() * 450);
+        }
+        if (!this.countdownTimer) this.countdownTimer = setInterval(() => this.tick(), 200);
+        this.tick();
     },
 
     tick() {
+        const state = this.room && this.room.state;
+        if (!this.visible || !state || state.status !== 'playing') return;
         const now = Date.now();
-        const seconds = Math.max(0, Math.ceil((this.deadline - now) / 1000));
+        const seconds = match.secondsLeft(state, now);
         if (seconds !== this.data.countdown) {
             this.setData({ countdown: seconds, timerWidth: seconds / match.TURN_SECONDS * 100 });
         }
-        if (seconds || this.data.busy || this.data.connectionLost || now < this.retryAt || !this.room) return;
-        const { seat, myNickname } = this.data;
-        const state = this.room.state;
+        if (seconds || this.data.busy || this.data.connectionLost || now < this.retryAt) return;
         this.retryAt = now + NETWORK_RETRY_MS;
-        this.takeLocalTurn(seat, match.timeoutPlay(state, seat), myNickname, true);
+        this.takeLocalTurn(state.turn, [], now);
     },
 
     updateHand(hand) {
@@ -409,25 +410,28 @@ Page({
         this.updateHand(cards.sortHand(match.handOf(this.room.state, this.data.seat)));
     },
 
-    takeLocalTurn(seat, chosen, name, automatic) {
-        if (!this.room || this.data.busy) return;
-        const next = match.takeTurn(this.room.state, seat, chosen, name, automatic);
+    takeLocalTurn(seat, chosen, now) {
+        if (!this.room || this.data.busy || this.data.connectionLost) return;
+        const mine = seat === this.data.seat;
+        const name = mine ? this.data.myNickname : this.data.opponentNickname;
+        const next = match.takeTurn(this.room.state, seat, chosen, name, now);
         if (!next) return;
-        const feedback = automatic ? (chosen.length ? '超时，自动出牌' : '超时，自动不出') : '';
-        this.commit(next, seat === this.data.seat, feedback);
+        const last = lastMove(next);
+        const feedback = last.automatic && mine ? (last.type === 'play' ? '超时，自动出牌' : '超时，自动不出') : '';
+        return this.commit(next, { clearSelection: mine, feedback, automatic: last.automatic });
     },
 
     onSubmitPlay() {
         sound.unlock();
-        if (this.data.selectionReady) this.takeLocalTurn(this.data.seat, this.selected, this.data.myNickname);
+        if (this.data.selectionReady) this.takeLocalTurn(this.data.seat, this.selected);
     },
 
     onPass() {
         sound.unlock();
-        if (this.data.canPass) this.takeLocalTurn(this.data.seat, [], this.data.myNickname);
+        if (this.data.canPass) this.takeLocalTurn(this.data.seat, []);
     },
 
-    async commit(next, clearSelection, feedback) {
+    async commit(next, { clearSelection, feedback, automatic } = {}) {
         if (!this.room || this.data.busy) return;
         if (this.data.practice) {
             if (clearSelection) this.selected = [];
@@ -441,7 +445,7 @@ Page({
         this.setData({ busy: false });
         if (result.error) {
             this.retryAt = Date.now() + NETWORK_RETRY_MS;
-            if (this.visible) wx.showToast({ title: result.error.message, icon: 'none' });
+            if (this.visible && !automatic) wx.showToast({ title: result.error.message, icon: 'none' });
             await this.fetchRoom(false);
             return;
         }

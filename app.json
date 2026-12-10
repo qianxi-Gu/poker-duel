@@ -6,10 +6,10 @@
   ],
   "window": {
     "navigationBarTitleText": "双人斗地主",
-    "navigationBarBackgroundColor": "#091914",
-    "navigationBarTextStyle": "white",
-    "backgroundColor": "#091914",
-    "backgroundTextStyle": "light"
+    "navigationBarBackgroundColor": "#F7FAF4",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F7FAF4",
+    "backgroundTextStyle": "dark"
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json",

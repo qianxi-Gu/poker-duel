@@ -13,7 +13,6 @@
     let state;
     let candidates = [];
     let hintIndex = -1;
-    let deadline = 0;
     let clockTimer = 0;
     let botTimer = 0;
 
@@ -137,7 +136,7 @@
         ui.status.textContent = finished ? (state.winner === seat ? '本轮胜利' : '本轮落败') : (myTurn ? '轮到你出牌' : '对手思考中');
         ui.status.classList.toggle('emphasis', myTurn || state.winner === seat);
         ui['table-note'].textContent = combo
-            ? (state.top.seat === seat ? playerName : opponentName) + '出牌 · ' + combo.label
+            ? (state.top.seat === seat ? playerName : opponentName) + (latest && latest.automatic ? '超时出牌 · ' : '出牌 · ') + combo.label
             : (passNote ? (latest.seat === seat ? playerName : opponentName) + (latest.automatic ? '超时不出 · ' : '不出 · ') : '') + (myTurn ? '你来领出' : '对手领出');
         ui['table-note'].classList.toggle('bomb', !!combo && (combo.type === 'bomb' || combo.type === 'rocket'));
         ui.next.hidden = !finished;
@@ -147,14 +146,15 @@
             element.disabled = finished;
             return element;
         }));
-        ui.timer.hidden = !myTurn;
+        ui.timer.hidden = finished;
+        ui['timer-label'].textContent = myTurn ? '你的出牌时间' : '对手出牌时间';
         ui.history.replaceChildren(...(history.length ? history.slice().reverse() : [null]).map((item) => {
             const row = document.createElement('li');
             if (!item) row.textContent = '本轮还没有出牌记录';
             else {
                 const name = document.createElement('strong');
                 name.textContent = item.seat === seat ? playerName : opponentName;
-                row.append(name, item.type === 'pass' ? (item.automatic ? '超时不出' : '不出') : item.cardText);
+                row.append(name, match.moveText(item));
             }
             return row;
         }));
@@ -169,40 +169,40 @@
     }
 
     function updateClock() {
-        if (!isMyTurn() || document.hidden) return;
-        const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        if (document.hidden) return;
+        const now = Date.now();
+        const seconds = match.secondsLeft(state, now);
         const message = seconds + ' 秒';
         if (ui['time-left'].textContent !== message) {
             ui['time-left'].textContent = message;
             ui['timer-fill'].style.width = (seconds / match.TURN_SECONDS * 100) + '%';
             ui.timer.classList.toggle('urgent', seconds <= 10);
         }
-        if (!seconds) takeTurn(seat, match.timeoutPlay(state, seat), true);
+        if (!seconds) takeTurn(state.turn, [], now);
     }
 
     function scheduleTurn() {
         clearTimeout(botTimer);
         clearInterval(clockTimer);
         if (!state || state.status !== 'playing' || document.hidden) return;
-        if (isMyTurn()) {
-            clockTimer = setInterval(updateClock, 200);
-            updateClock();
-        } else {
+        if (!isMyTurn()) {
             botTimer = setTimeout(() => takeTurn(opponent, match.practicePlay(state, opponent)), 950 + Math.random() * 350);
         }
+        clockTimer = setInterval(updateClock, 200);
+        updateClock();
     }
 
-    function takeTurn(who, chosen, automatic) {
-        const next = match.takeTurn(state, who, chosen, who === seat ? playerName : opponentName, automatic);
+    function takeTurn(who, chosen, now) {
+        const next = match.takeTurn(state, who, chosen, who === seat ? playerName : opponentName, now);
         if (!next) return;
         state = next;
         if (who === seat || state.status === 'finished') selected.clear();
-        const combo = cards.analyzeCombo(chosen);
+        const played = match.topCardsOf(next);
+        const combo = cards.analyzeCombo(played);
         const special = combo && (combo.type === 'bomb' || combo.type === 'rocket');
         if (state.status === 'finished') playSound(state.winner === seat ? 'win' : 'lose');
         else if (isMyTurn()) playSound('turn');
-        else playSound(special ? 'bomb' : (chosen.length ? 'play' : 'pass'));
-        deadline = Date.now() + match.TURN_SECONDS * 1000;
+        else playSound(special ? 'bomb' : (played.length ? 'play' : 'pass'));
         renderRound();
         scheduleTurn();
     }
@@ -210,7 +210,6 @@
     function startRound() {
         state = match.startRound(state || {});
         selected.clear();
-        deadline = Date.now() + match.TURN_SECONDS * 1000;
         syncMusic();
         if (isMyTurn()) playSound('turn');
         else {

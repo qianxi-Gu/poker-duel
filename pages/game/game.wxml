@@ -47,7 +47,7 @@
             </view>
 
             <view class="play-surface">
-                <text class="felt-suit">♠</text>
+                <text class="felt-suit" aria-hidden="true">♥</text>
                 <view wx:for="{{[pulseKey]}}" wx:key="*this" class="table-event">
                     <text class="turn-label {{myTurn || iWon ? 'highlight' : ''}} {{finished ? 'result-title' : ''}}">{{statusText}}</text>
                     <view wx:if="{{topViews.length}}" class="table-combo {{dramatic ? 'special-combo' : ''}}">
@@ -74,10 +74,6 @@
                     <text class="seat-name">{{myTurn ? '轮到你' : myNickname}}</text>
                     <text class="seat-note">{{myCount}} 张手牌{{selectedCount ? ' · 已选 ' + selectedCount : ''}}</text>
                 </view>
-                <view wx:if="{{myTurn}}" class="timer {{countdown <= 10 ? 'urgent' : ''}}">
-                    <text>{{countdown}} 秒</text>
-                    <view class="timer-track"><view class="timer-fill" style="width:{{timerWidth}}%"></view></view>
-                </view>
             </view>
             <view wx:if="{{myHand.length}}" class="hand">
                 <view wx:for="{{myHand}}" wx:key="code"
@@ -97,11 +93,18 @@
             </view>
         </view>
 
+        <view wx:if="{{isPlaying}}" class="timer {{myTurn ? 'timer-mine' : ''}} {{countdown <= 10 ? 'urgent' : ''}}">
+            <view class="timer-head">
+                <text>{{myTurn ? '你的出牌时间' : '对手出牌时间'}}</text>
+                <text class="timer-seconds">{{countdown}} 秒</text>
+            </view>
+            <view class="timer-track"><view class="timer-fill" style="width:{{timerWidth}}%"></view></view>
+        </view>
         <view class="controls">
             <block wx:if="{{isPlaying}}">
-                <button class="outline-button" disabled="{{busy || !canPass || connectionLost}}" bindtap="onPass">不出</button>
-                <button class="outline-button" disabled="{{busy || !myTurn}}" bindtap="onHint">提示</button>
-                <button class="gold-button" disabled="{{busy || !selectionReady || connectionLost}}" bindtap="onSubmitPlay">出牌</button>
+                <button class="outline-button" disabled="{{busy || !canPass || !countdown || connectionLost}}" bindtap="onPass">不出</button>
+                <button class="outline-button" disabled="{{busy || !myTurn || !countdown}}" bindtap="onHint">提示</button>
+                <button class="gold-button" disabled="{{busy || !selectionReady || !countdown || connectionLost}}" bindtap="onSubmitPlay">出牌</button>
             </block>
             <button wx:elif="{{waitingForPlayer}}" class="gold-button" open-type="share">邀请好友</button>
             <button wx:elif="{{canRequest}}" class="gold-button" loading="{{busy}}" disabled="{{busy}}" bindtap="onStartRequest">
@@ -127,8 +130,8 @@
                 <button class="chip-button" bindtap="closePanel">关闭</button>
             </view>
             <block wx:if="{{panel === 'audio'}}">
-                <view class="sheet-row"><text>背景音乐</text><switch checked="{{music}}" color="#b98b46" data-name="music" bindchange="onAudioSetting" /></view>
-                <view class="sheet-row"><text>牌桌音效</text><switch checked="{{effects}}" color="#b98b46" data-name="effects" bindchange="onAudioSetting" /></view>
+                <view class="sheet-row"><text>背景音乐</text><switch checked="{{music}}" color="#397b60" data-name="music" bindchange="onAudioSetting" /></view>
+                <view class="sheet-row"><text>牌桌音效</text><switch checked="{{effects}}" color="#397b60" data-name="effects" bindchange="onAudioSetting" /></view>
             </block>
             <scroll-view wx:else scroll-y class="history-list"
                 style="height:{{history.length > 6 ? 420 : (history.length || 1) * 70}}rpx">

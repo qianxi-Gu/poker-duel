@@ -1,15 +1,18 @@
 <view class="lobby">
     <view class="lobby-head">
-        <view class="wordmark"><text class="mark">♠</text><text>好友牌桌</text></view>
+        <view class="wordmark"><text class="mark" aria-hidden="true">♥</text><text>好友牌桌</text></view>
         <button wx:if="{{authState === 'signed-in'}}" class="chip-button" bindtap="onProfile">我的战绩</button>
     </view>
 
     <view class="lobby-hero">
-        <image class="hero-image" src="/assets/cards/lounge.jpg" mode="aspectFill" />
         <view class="hero-copy">
             <text class="hero-kicker">一副牌，两个人</text>
             <text class="hero-title">双人斗地主</text>
             <text class="hero-note">每人 16 张 · 先出完获胜</text>
+        </view>
+        <view class="hero-art" aria-hidden="true">
+            <text class="hero-card hero-card-mint">♣</text>
+            <text class="hero-card hero-card-peach">♥</text>
         </view>
     </view>
 

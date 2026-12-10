@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#091914">
+    <meta name="theme-color" content="#f7faf4">
     <title>双人斗地主 · 单人练习</title>
     <link rel="stylesheet" href="web/table.css">
     <script defer src="utils/cards.js"></script>
@@ -14,7 +14,7 @@
 <body>
     <header class="site-head">
         <div class="head-inner">
-            <div class="brand"><span aria-hidden="true">♠</span><strong>双人斗地主</strong></div>
+            <div class="brand"><span aria-hidden="true">♥</span><strong>双人斗地主</strong></div>
             <button id="audio-button" type="button" class="small-button">声音设置</button>
         </div>
     </header>
@@ -38,9 +38,13 @@
                         <p>每人 16 张 · 先出完获胜</p>
                         <button id="start" class="gold" type="button">开始练习 <span aria-hidden="true">›</span></button>
                     </div>
+                    <div class="welcome-art" aria-hidden="true">
+                        <span class="welcome-card welcome-card-mint">♣</span>
+                        <span class="welcome-card welcome-card-peach">♥</span>
+                    </div>
                 </div>
                 <div id="table-event" class="table-event" hidden>
-                    <span class="watermark" aria-hidden="true">♠</span>
+                    <span class="watermark" aria-hidden="true">♥</span>
                     <div class="event-body">
                         <h2 id="status" aria-live="polite"></h2>
                         <p id="table-note"></p>
@@ -53,15 +57,15 @@
                 <div class="player-header">
                     <span class="avatar" aria-hidden="true">♠</span>
                     <div><strong id="my-seat">我</strong><span id="my-count">手牌 16 张</span></div>
-                    <div class="timer" id="timer" hidden>
-                        <span id="time-left"></span>
-                        <div class="timer-track"><div id="timer-fill"></div></div>
-                    </div>
                 </div>
                 <div id="hand" class="hand"></div>
                 <div class="selection">
                     <span id="selection-note" aria-live="polite"></span>
                     <button id="clear" class="bare-button" type="button" hidden>清空</button>
+                </div>
+                <div class="timer" id="timer" hidden>
+                    <div class="timer-head"><span id="timer-label"></span><strong id="time-left"></strong></div>
+                    <div class="timer-track"><div id="timer-fill"></div></div>
                 </div>
                 <div class="actions">
                     <button id="pass" type="button">不出</button>

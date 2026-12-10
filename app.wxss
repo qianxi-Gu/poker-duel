@@ -1,7 +1,15 @@
 page {
     min-height: 100%;
-    background: #091914;
-    color: #f5ecd7;
+    --ink: #263d34;
+    --muted: #536b60;
+    --mint-ink: #28664e;
+    --rose-ink: #963e53;
+    --line: #d5e5d8;
+    --paper: #fffefa;
+    --mint: #e7f3e9;
+    --blush: #fce7e3;
+    background: #f7faf4;
+    color: var(--ink);
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
@@ -22,28 +30,29 @@ button[disabled] { opacity: .48; }
     justify-content: center;
     min-height: 84rpx;
     padding: 12rpx 28rpx;
-    border-radius: 18rpx;
+    border-radius: 24rpx;
     font-size: 28rpx;
     font-weight: 650;
 }
 
 .gold-button {
-    background: linear-gradient(170deg, #f6da96, #dbaa54);
-    color: #251907;
-    border: 1rpx solid #ffe1a5;
-    box-shadow: 0 8rpx 20rpx rgba(0, 0, 0, .19);
+    background: linear-gradient(170deg, #ffe3dc, #f8c9c1);
+    color: #6f3041;
+    border: 1rpx solid #ecc0b9;
+    box-shadow: 0 6rpx 14rpx rgba(134, 63, 71, .10);
 }
 
 .outline-button,
 .chip-button {
-    background: #19352a;
-    color: #eee0c2;
-    border: 1rpx solid #48624e;
+    background: var(--paper);
+    color: var(--mint-ink);
+    border: 1rpx solid #bbd8c6;
 }
 
 .chip-button {
     min-height: 64rpx;
     padding: 10rpx 18rpx;
+    border-radius: 32rpx;
     font-size: 24rpx;
     font-weight: 550;
 }
@@ -51,15 +60,16 @@ button[disabled] { opacity: .48; }
 .gold-button[disabled],
 .outline-button[disabled],
 .chip-button[disabled] {
-    background: #19322a;
-    border-color: #355044;
-    color: #d3d9bd;
+    background: #eaf0ea;
+    border-color: var(--line);
+    color: var(--muted);
+    box-shadow: none;
 }
 
 .error-text {
     display: block;
     margin: 16rpx 0;
-    color: #ffb5a0;
+    color: var(--rose-ink);
     font-size: 25rpx;
     line-height: 1.5;
 }
